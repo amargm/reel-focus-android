@@ -192,11 +192,8 @@ class InterruptActivity : AppCompatActivity() {
     }
 
     private fun stopAndGoHome() {
-        val stopIntent = Intent(this, OverlayService::class.java).apply {
-            action = OverlayService.ACTION_STOP
-        }
-        startService(stopIntent)
-        
+        // Keep monitoring alive after the final-session screen closes. Otherwise
+        // the user could reopen a monitored app without seeing the daily block.
         setResult(RESULT_STOP)
         finish()
         
