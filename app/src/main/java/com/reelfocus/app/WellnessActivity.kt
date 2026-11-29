@@ -608,13 +608,13 @@ private fun phoneMinutes(ctx:Context):Int{
  return (manager.queryAndAggregateUsageStats(c.timeInMillis,System.currentTimeMillis()).values.sumOf{it.totalTimeInForeground}/60000L).toInt()
 }
 @Composable private fun BottomPill(route:String,isDark:Boolean,onSelect:(String)->Unit){
- val fontScale=LocalDensity.current.fontScale
  Surface(Modifier.fillMaxWidth().padding(horizontal=16.dp).navigationBarsPadding().padding(bottom=14.dp).height(64.dp),shape=RoundedCornerShape(32.dp),color=Color(0xFF262A1F),border=BorderStroke(1.dp,Color(0xFF3A3E30)),shadowElevation=0.dp){
   Row(Modifier.fillMaxSize().padding(6.dp),verticalAlignment=Alignment.CenterVertically){
    tabs.forEach{t->val chosen=route==t.route
-    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(30.dp)).background(if(chosen)lime else Color.Transparent).semantics(mergeDescendants=true){role=Role.Tab;selected=chosen}.clickable(role=Role.Tab,onClick={onSelect(t.route)}).padding(horizontal=if(chosen)4.dp else 2.dp,vertical=4.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-     Icon(t.icon,t.title,tint=if(chosen)Color(0xFF202512) else Color(0xFFA9AA9F),modifier=Modifier.size(24.dp))
-     // Icon-only tabs; the semantic label above remains available to screen readers.
+    Box(Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants=true){role=Role.Tab;selected=chosen}.clickable(role=Role.Tab,onClick={onSelect(t.route)}),contentAlignment=Alignment.Center){
+     Box(Modifier.size(48.dp).clip(CircleShape).background(if(chosen)lime else Color.Transparent),contentAlignment=Alignment.Center){
+      Icon(t.icon,t.title,tint=if(chosen)Color(0xFF202512) else Color(0xFFA9AA9F),modifier=Modifier.size(24.dp))
+     }
     }
    }
   }
