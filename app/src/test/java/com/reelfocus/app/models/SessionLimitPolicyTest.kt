@@ -1,5 +1,6 @@
 package com.reelfocus.app.models
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,6 +20,12 @@ class SessionLimitPolicyTest {
 
     @Test fun loweringDailyCapBlocksCompletedSession() {
         assertTrue(SessionLimitPolicy.isDailyLimitReached(2, 1, true))
+    }
+
+    @Test fun displayedSessionCountNeverExceedsConfiguredDailyCap() {
+        assertEquals(1, SessionLimitPolicy.displayedCompletedSessions(2, 1))
+        assertEquals(3, SessionLimitPolicy.displayedCompletedSessions(4, 3))
+        assertEquals(2, SessionLimitPolicy.displayedCompletedSessions(2, 3))
     }
 
     @Test fun nextSessionRequiresCompletionAndRemainingAllowance() {
