@@ -544,9 +544,11 @@ private fun permissionSettingsIntent(context:Context,kind:PermissionKind):Intent
    Text("Skip",Modifier.clickable{onComplete()}.padding(10.dp),fontSize=13.sp,color=muted)
   }
   Spacer(Modifier.weight(1f))
-  Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(34.dp)).background(if(isDark)panel else white),contentAlignment=Alignment.Center){
-   Box(Modifier.size(142.dp).background(Brush.radialGradient(listOf(lime.copy(alpha=.72f),lime.copy(alpha=.18f),Color.Transparent)),CircleShape))
-   Icon(listOf(Icons.Rounded.Spa,Icons.Rounded.Tune,Icons.Rounded.Security)[page],null,tint=if(isDark)lime else moss,modifier=Modifier.size(54.dp))
+  if(page==1){ TimerOverlayDemo(isDark) }else{
+   Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(34.dp)).background(if(isDark)panel else white),contentAlignment=Alignment.Center){
+    Box(Modifier.size(142.dp).background(Brush.radialGradient(listOf(lime.copy(alpha=.72f),lime.copy(alpha=.18f),Color.Transparent)),CircleShape))
+    Icon(if(page==0)Icons.Rounded.Spa else Icons.Rounded.Security,null,tint=if(isDark)lime else moss,modifier=Modifier.size(54.dp))
+   }
   }
   Spacer(Modifier.height(34.dp))
   Text("0${page+1} / 03",fontSize=12.sp,color=muted)
@@ -569,6 +571,29 @@ private fun permissionSettingsIntent(context:Context,kind:PermissionKind):Intent
  }
 }
 
+
+@Composable private fun TimerOverlayDemo(isDark:Boolean){
+ val transition=androidx.compose.animation.core.rememberInfiniteTransition(label="floating-timer-demo")
+ val drift by transition.animateFloat(initialValue=0f,targetValue=1f,animationSpec=androidx.compose.animation.core.infiniteRepeatable(animation=androidx.compose.animation.core.tween(1700),repeatMode=androidx.compose.animation.core.RepeatMode.Reverse),label="timer-drift")
+ val pulse by transition.animateFloat(initialValue=.92f,targetValue=1f,animationSpec=androidx.compose.animation.core.infiniteRepeatable(animation=androidx.compose.animation.core.tween(1100),repeatMode=androidx.compose.animation.core.RepeatMode.Reverse),label="timer-pulse")
+ Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(34.dp)).background(if(isDark)Color(0xFF1B1D17) else Color(0xFFE9EBDD)),contentAlignment=Alignment.Center){
+  Column(Modifier.padding(horizontal=54.dp,vertical=14.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if(isDark)Color(0xFF10110E) else Color(0xFFF8F8F4)).padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(7.dp).clip(CircleShape).background(if(isDark)lime else moss));Spacer(Modifier.width(6.dp));Text("YOUR APP",fontSize=8.sp,letterSpacing=1.2.sp,color=muted)}
+   Box(Modifier.fillMaxWidth(.82f).height(7.dp).clip(CircleShape).background(if(isDark)Color(0xFF34382B) else Color(0xFFE2E4DA)))
+   Box(Modifier.fillMaxWidth(.58f).height(7.dp).clip(CircleShape).background(if(isDark)Color(0xFF34382B) else Color(0xFFE2E4DA)))
+   Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){repeat(3){Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp)).background(if(isDark)Color(0xFF25281F) else Color(0xFFEDEFE6)))}}
+   Box(Modifier.fillMaxWidth(.72f).height(7.dp).clip(CircleShape).background(if(isDark)Color(0xFF34382B) else Color(0xFFE2E4DA)))
+  }
+  Surface(Modifier.align(Alignment.CenterEnd).padding(end=13.dp).offset(y=((drift-.5f)*13f).dp).graphicsLayer{scaleX=pulse;scaleY=pulse},shape=RoundedCornerShape(18.dp),color=if(isDark)Color(0xFF303526) else Color(0xFF20251A),shadowElevation=9.dp){
+   Row(Modifier.padding(horizontal=13.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    Box(Modifier.size(8.dp).clip(CircleShape).background(lime))
+    Column(verticalArrangement=Arrangement.spacedBy(2.dp)){Text("FOCUS TIMER",fontSize=8.sp,letterSpacing=1.sp,color=Color(0xFFCAD0B8));Text("18:42",fontSize=19.sp,fontWeight=FontWeight.SemiBold,color=Color.White)}
+   }
+  }
+  Text("FLOATING OVER YOUR APP",Modifier.align(Alignment.BottomCenter).padding(bottom=7.dp),fontSize=8.sp,letterSpacing=1.1.sp,color=if(isDark)Color(0xFFB8C18E) else Color(0xFF68734C))
+ }
+}
+
 private fun ToastHost(ctx:Context,s:String){android.widget.Toast.makeText(ctx,s,android.widget.Toast.LENGTH_SHORT).show()}
 private fun hasUsagePermission(ctx:Context):Boolean=try{
  val ops=ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
@@ -584,12 +609,12 @@ private fun phoneMinutes(ctx:Context):Int{
 }
 @Composable private fun BottomPill(route:String,isDark:Boolean,onSelect:(String)->Unit){
  val fontScale=LocalDensity.current.fontScale
- Surface(Modifier.fillMaxWidth().padding(horizontal=16.dp).navigationBarsPadding().padding(bottom=14.dp).height(68.dp),shape=RoundedCornerShape(32.dp),color=Color(0xFF262A1F),border=BorderStroke(1.dp,Color(0xFF3A3E30)),shadowElevation=0.dp){
+ Surface(Modifier.fillMaxWidth().padding(horizontal=16.dp).navigationBarsPadding().padding(bottom=14.dp).height(64.dp),shape=RoundedCornerShape(32.dp),color=Color(0xFF262A1F),border=BorderStroke(1.dp,Color(0xFF3A3E30)),shadowElevation=0.dp){
   Row(Modifier.fillMaxSize().padding(6.dp),verticalAlignment=Alignment.CenterVertically){
    tabs.forEach{t->val chosen=route==t.route
     Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(30.dp)).background(if(chosen)lime else Color.Transparent).semantics(mergeDescendants=true){role=Role.Tab;selected=chosen}.clickable(role=Role.Tab,onClick={onSelect(t.route)}).padding(horizontal=if(chosen)4.dp else 2.dp,vertical=4.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
      Icon(t.icon,t.title,tint=if(chosen)Color(0xFF202512) else Color(0xFFA9AA9F),modifier=Modifier.size(24.dp))
-     if(chosen || fontScale<=1.3f){Spacer(Modifier.height(4.dp));Text(t.title,Modifier.graphicsLayer{if(chosen && fontScale>1.3f)scaleX=(1f/fontScale).coerceAtLeast(.5f)},fontSize=12.sp,color=if(chosen)Color(0xFF202512) else Color(0xFFA9AA9F),maxLines=1,softWrap=false)}
+     // Icon-only tabs; the semantic label above remains available to screen readers.
     }
    }
   }
@@ -610,7 +635,7 @@ private fun phoneMinutes(ctx:Context):Int{
 ){
  val isDark=isSystemInDarkTheme();val fg=if(isDark)Color.White else ink
  Box(Modifier.fillMaxSize().background(if(isDark)Color(0xFF050505) else bgLight)){
-  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top=96.dp,bottom=98.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top=124.dp,bottom=98.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
    if(serviceStopped) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp).clip(RoundedCornerShape(18.dp)).background(if(isDark)Color(0xFF342B1B) else Color(0xFFFFF2D8)).padding(14.dp),verticalAlignment=Alignment.CenterVertically){
     Icon(Icons.Rounded.PauseCircleOutline,null,tint=if(isDark)lime else Color(0xFF7A5A18))
     Column(Modifier.weight(1f).padding(start=10.dp)){Text("Monitoring needs attention",fontSize=14.sp,color=if(isDark)Color.White else ink);Text("Monitoring stopped or a required permission changed. Review access before starting again.",fontSize=12.sp,color=muted)}
@@ -698,7 +723,7 @@ private fun phoneMinutes(ctx:Context):Int{
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
      Text("Connect usage access",fontSize=16.sp,fontWeight=FontWeight.Medium,color=if(isDark)Color.White else ink,maxLines=1,overflow=TextOverflow.Ellipsis)
-     Text("See your phone time and check time-limit challenges.",fontSize=12.sp,color=if(isDark)Color(0xFFB3B4AD) else muted,maxLines=1,overflow=TextOverflow.Ellipsis)
+     Text("See your phone time and check time-limit challenges.",fontSize=12.sp,lineHeight=17.sp,color=if(isDark)Color(0xFFB3B4AD) else muted,maxLines=2,softWrap=true,overflow=TextOverflow.Ellipsis)
      Button(onClick=onConnect,modifier=Modifier.height(48.dp).widthIn(min=120.dp),shape=RoundedCornerShape(24.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF2A2D23),contentColor=lime),contentPadding=PaddingValues(horizontal=18.dp)){Text("Connect")}
     }
     Spacer(Modifier.width(16.dp))
