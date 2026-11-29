@@ -30,7 +30,6 @@ class DailyBlockActivity : AppCompatActivity() {
         setContentView(R.layout.activity_daily_block)
         applyLegacySystemInsets()
         com.reelfocus.app.ui.CalmMotion.revealScreen(findViewById(android.R.id.content))
-        startOrbAnimation()
 
         // BUG-015 FIX: use OnBackPressedDispatcher instead of deprecated onBackPressed()
         onBackPressedDispatcher.addCallback(this) {
@@ -72,6 +71,11 @@ class DailyBlockActivity : AppCompatActivity() {
             startActivity(settingsIntent)
             finish()
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        startOrbAnimation()
     }
 
     private fun startOrbAnimation() {
