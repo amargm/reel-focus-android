@@ -626,11 +626,8 @@ class OverlayService : LifecycleService() {
         // Bug-B FIX: use >= so the final session shows "Daily Limit Reached" directly
         // instead of offering "Start Next Session" which then immediately hits the block screen
         val dailyLimitReached = sessionState.currentSession >= sessionState.maxSessions
-        // Bump the counter so a service restart doesn't re-allow the exhausted session
-        if (dailyLimitReached) {
-            sessionState.currentSession = sessionState.maxSessions + 1
-            prefsHelper.saveSessionState(sessionState)
-        }
+        // sessionCompleted + currentSession at the cap already persist exhaustion;
+        // do not write maxSessions + 1 into the user-facing session ordinal.
         val isExtensionCompleted = sessionState.extensionUsed && !sessionState.isInExtension && sessionState.sessionCompleted
         
         val intent = Intent(this, InterruptActivity::class.java).apply {
@@ -657,7 +654,8 @@ class OverlayService : LifecycleService() {
 
         // Persist exhaustion before attempting UI launch. Android may reject an
         // activity launch from a service; the next foreground event must still block.
-        sessionState.currentSession = maxOf(sessionState.currentSession, sessionState.maxSessions + 1)
+        // Keep currentSession as a 1-based session ordinal. Exhaustion is represented
+        // by sessionCompleted; legacy overflow values are clamped only for display.
         sessionState.sessionCompleted = true
         sessionState.isActive = false
         currentMonitoredApp = packageName
@@ -756,7 +754,6 @@ class OverlayService : LifecycleService() {
             )
         ) {
             // A stale/duplicate action must never bypass the daily cap.
-            sessionState.currentSession = sessionState.maxSessions + 1
             sessionState.sessionCompleted = true
             sessionState.isActive = false
             prefsHelper.saveSessionState(sessionState)
