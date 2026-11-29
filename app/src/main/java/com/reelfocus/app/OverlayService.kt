@@ -518,7 +518,14 @@ class OverlayService : LifecycleService() {
         }
 
         // The daily limit applies after the active break has expired.
-        if (sessionState.currentSession > sessionState.maxSessions) {
+        // A completed final session remains exhausted even if the process is
+        // restarted between the timer reaching its limit and the next app launch.
+        if (sessionState.currentSession > sessionState.maxSessions ||
+            (sessionState.sessionCompleted && sessionState.currentSession >= sessionState.maxSessions)
+        ) {
+            sessionState.currentSession = maxOf(sessionState.currentSession, sessionState.maxSessions + 1)
+            sessionState.isActive = false
+            prefsHelper.saveSessionState(sessionState)
             showDailyBlockScreen(packageName, config)
             return
         }
@@ -635,26 +642,39 @@ class OverlayService : LifecycleService() {
     }
     
     private fun showDailyBlockScreen(packageName: String, config: com.reelfocus.app.models.AppConfig) {
-        // Get app name
         val appName = config.monitoredApps
             .find { it.packageName == packageName }
             ?.appName ?: "App"
-        
-        // Launch DailyBlockActivity
+
+        // Persist the exhausted state before attempting UI launch. If Android rejects
+        // the activity launch or reclaims the service, the next monitored-app event
+        // will still enforce the daily block.
+        sessionState.currentSession = maxOf(sessionState.currentSession, sessionState.maxSessions + 1)
+        sessionState.sessionCompleted = true
+        sessionState.isActive = false
+        currentMonitoredApp = packageName
+        prefsHelper.saveSessionState(sessionState)
+        hideOverlay()
+
         val intent = Intent(this, DailyBlockActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(DailyBlockActivity.EXTRA_APP_NAME, appName)
             putExtra(DailyBlockActivity.EXTRA_CURRENT_SESSION, sessionState.currentSession)
             putExtra(DailyBlockActivity.EXTRA_MAX_SESSIONS, sessionState.maxSessions)
         }
-        startActivity(intent)
-        
-        // Hide overlay
-        hideOverlay()
-        sessionState.isActive = false
-        prefsHelper.saveSessionState(sessionState)
+        runCatching { startActivity(intent) }
+            .onFailure {
+                android.util.Log.e("OverlayService", "Unable to open daily block screen", it)
+                android.widget.Toast.makeText(
+                    this,
+                    "Today's focus sessions are complete. Return to Reel Focus to review your limit.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
     }
-    
+
     private fun handleExtend(reservationToken: String?) {
         val config = prefsHelper.loadConfig()
         val dayWasReset = prefsHelper.checkAndResetIfNewDay()
@@ -698,18 +718,45 @@ class OverlayService : LifecycleService() {
     
     private fun handleNextSession() {
         val nextSessionConfig = prefsHelper.loadConfig()
-        prefsHelper.checkAndResetIfNewDay()
+        val dayWasReset = prefsHelper.checkAndResetIfNewDay()
         val persistedState = prefsHelper.loadSessionState(nextSessionConfig)
-        if (persistedState.sessionStartTime == 0L) {
-            // Midnight reset already started a new day; don't increment session 1.
-            sessionState = persistedState
+        sessionState = persistedState
+
+        if (dayWasReset) {
             currentMonitoredApp = null
             limitReached = false
             return
         }
-        sessionState = persistedState
 
-        // Start next session
+        // Accept the action only for a genuinely completed session. The elapsed-time
+        // fallback also recovers sessions completed by older app versions that did
+        // not persist the completion flag.
+        val completedLimitSeconds = persistedState.limitValue.coerceAtLeast(1) * 60 +
+            if (persistedState.isInExtension) 5 * 60 else 0
+        val completionConfirmed = persistedState.sessionCompleted ||
+            (persistedState.sessionStartTime > 0L &&
+                persistedState.secondsElapsed >= completedLimitSeconds)
+        if (!completionConfirmed) {
+            android.util.Log.w("OverlayService", "Ignoring stale next-session action for an incomplete session")
+            return
+        }
+
+        sessionState.maxSessions = nextSessionConfig.maxSessionsDaily.coerceAtLeast(1)
+        if (sessionState.currentSession >= sessionState.maxSessions) {
+            // Never let a stale/duplicate ACTION_NEXT_SESSION bypass the daily cap.
+            sessionState.currentSession = sessionState.maxSessions + 1
+            sessionState.sessionCompleted = true
+            sessionState.isActive = false
+            prefsHelper.saveSessionState(sessionState)
+            val blockedPackage = sessionState.activeAppPackage
+                ?: currentMonitoredApp
+                ?: nextSessionConfig.monitoredApps.firstOrNull { it.isEnabled }?.packageName
+            if (blockedPackage != null) showDailyBlockScreen(blockedPackage, nextSessionConfig)
+            return
+        }
+
+        // Start next session exactly once. Clearing the completion state before
+        // returning makes duplicate intents harmless.
         sessionState.currentSession++
         sessionState.extensionUsed = false
         sessionState.extensionsUsedCount = 0
@@ -718,11 +765,9 @@ class OverlayService : LifecycleService() {
         sessionState.secondsElapsed = 0
         sessionState.sessionStartTime = System.currentTimeMillis()
         sessionState.sessionStartElapsedRealtime = android.os.SystemClock.elapsedRealtime()
+        sessionState.lastActivityTime = sessionState.sessionStartTime
         sessionState.lastActivityElapsedRealtime = sessionState.sessionStartElapsedRealtime
         sessionState.sessionBootCount = currentBootCount()
-        // BUG-013 FIX: clear activeAppPackage so the monitoring loop re-initialises
-        // the session properly via startNewSession() on the very next tick,
-        // regardless of whether the user stays on the same app or switches.
         sessionState.activeAppPackage = null
         currentMonitoredApp = null
         sessionRecordedForCurrentSession = false
@@ -730,11 +775,10 @@ class OverlayService : LifecycleService() {
         sessionState.isActive = true
         lastTimerUpdateTime = android.os.SystemClock.elapsedRealtime()
         prefsHelper.saveSessionState(sessionState)
-        
-        // Show overlay
+
         showOverlay(nextSessionConfig)
     }
-    
+
     private fun handleTakeBreak() {
         // Start 10-minute break
         sessionState.isOnBreak = true

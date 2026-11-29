@@ -88,6 +88,7 @@ class PreferencesHelper(private val context: Context) {
             putInt("current_session", state.currentSession)
             putInt("seconds_elapsed", state.secondsElapsed)
             putBoolean("is_active", state.isActive)
+            putBoolean("session_completed", state.sessionCompleted)
             putLong("session_start_time", state.sessionStartTime)
             putLong("last_activity_time", state.lastActivityTime)
             putBoolean("extension_used", state.extensionUsed)
@@ -111,6 +112,7 @@ class PreferencesHelper(private val context: Context) {
             currentSession = prefs.getInt("current_session", 1),
             secondsElapsed = prefs.getInt("seconds_elapsed", 0),
             isActive = prefs.getBoolean("is_active", false),
+            sessionCompleted = prefs.getBoolean("session_completed", false),
             maxSessions = config.maxSessionsDaily,
             limitValue = config.defaultLimitValue,
             sessionStartTime = prefs.getLong("session_start_time", 0),
